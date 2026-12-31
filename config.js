@@ -1,0 +1,2 @@
+// Cole aqui a URL do App da Web (/exec) gerada no Passo 1
+window.PLANTAO_API_URL = 'https://script.google.com/macros/s/AKfycbzcVkQdMqMcp4ssbjMKEZZ3CQ0mMV_GZWofMXPQ8ShT6c7AXKsFdsPiaBRfSlqTV2D5Rg/exec';

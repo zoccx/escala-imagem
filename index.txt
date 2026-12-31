@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0F172A">
+  <title>PlantãoImagem</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/1.86.0/lucide.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+  <!-- ========================================================================
+       1. BOOT LOADER, SYNC INDICATOR & TOASTS
+       ======================================================================== -->
+  <div id="bootLoader" class="boot-loader" role="status" aria-live="polite">
+    <div class="boot-logo" aria-hidden="true">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>
+      </svg>
+    </div>
+    <div class="spinner"></div>
+    <div class="text-sm font-semibold muted" id="bootLoaderText">Carregando PlantãoImagem...</div>
+  </div>
+
+  <div id="syncPill" class="sync-pill hidden" role="status" aria-live="polite">
+    <span class="spinner spinner-sm"></span>
+    <span id="syncPillText">Sincronizando...</span>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- ========================================================================
+       2. TELA DE AUTENTICAÇÃO SIMPLIFICADA (SOMENTE CARTÃO CENTRALIZADO)
+       ======================================================================== -->
+  <div id="authScreen" class="auth-screen hidden">
+    <button type="button" class="btn btn-secondary btn-icon auth-theme-btn" id="authThemeBtn" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+      <i data-lucide="moon" data-theme-icon></i>
+    </button>
+
+    <main class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-name" id="mobileAuthAppName">PlantãoImagem</div>
+            <div class="brand-sub" id="mobileAuthHospitalName">Diagnóstico por Imagem</div>
+          </div>
+        </div>
+
+        <div id="setupBanner" class="setup-banner hidden">
+          <i data-lucide="sparkles" style="width:18px;height:18px;"></i>
+          <div>
+            <strong>Primeiro acesso detectado.</strong>
+            Ainda não existe Coordenador cadastrado. O primeiro CRM registrado assumirá automaticamente o perfil de <strong>Coordenador Médico</strong> com acesso total.
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Acesso ao sistema">
+          <button type="button" class="auth-tab active" role="tab" aria-selected="true" data-auth-tab="login">Entrar</button>
+          <button type="button" class="auth-tab" role="tab" aria-selected="false" data-auth-tab="register">Criar cadastro</button>
+        </div>
+
+        <div id="authFeedback" class="auth-feedback hidden" role="alert"></div>
+
+        <!-- Login -->
+        <form id="loginForm" class="flex-col gap-3" autocomplete="on" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="loginCrm">CRM do Médico (UF + número)</label>
+            <div class="crm-input-group">
+              <select id="loginUf" class="form-control" aria-label="UF do CRM" required></select>
+              <input id="loginCrm" type="text" inputmode="numeric" class="form-control" placeholder="Ex.: 123456" maxlength="12" autocomplete="username" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="loginPassword">Senha</label>
+            <input id="loginPassword" type="password" class="form-control" placeholder="Digite sua senha" autocomplete="current-password" required>
+          </div>
+
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-lg btn-block mt-2">
+            <i data-lucide="log-in"></i>
+            <span>Acessar escala</span>
+          </button>
+          <div class="form-hint text-center mt-1">
+            Esqueceu a senha? Solicite a redefinição diretamente à Coordenação Médica.
+          </div>
+        </form>
+
+        <!-- Cadastro -->
+        <form id="registerForm" class="flex-col gap-3 hidden" autocomplete="on" novalidate>
+          <div class="form-group">
+            <label class="form-label" for="regName">Nome completo</label>
+            <input id="regName" type="text" class="form-control" placeholder="Dr(a). Nome Sobrenome" maxlength="120" required>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regCrm">CRM (único por UF)</label>
+            <div class="crm-input-group">
+              <select id="regUf" class="form-control" aria-label="UF do CRM" required></select>
+              <input id="regCrm" type="text" inputmode="numeric" class="form-control" placeholder="Somente números" maxlength="12" required>
+            </div>
+            <div class="form-hint">Não é possível criar mais de um cadastro para o mesmo CRM + UF.</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="regSector">Setor de atuação</label>
+            <select id="regSector" class="form-control" required>
+              <option value="">Carregando setores...</option>
+            </select>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="regEmail">E-mail <span class="faint">(avisos)</span></label>
+              <input id="regEmail" type="email" class="form-control" placeholder="nome@hospital.com" maxlength="140">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regPhone">WhatsApp <span class="faint">(opcional)</span></label>
+              <input id="regPhone" type="tel" class="form-control" placeholder="(17) 99999-9999" maxlength="30">
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="regPassword">Senha</label>
+              <input id="regPassword" type="password" class="form-control" placeholder="Mínimo 6 caracteres" minlength="6" autocomplete="new-password" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="regPasswordConfirm">Confirmar senha</label>
+              <input id="regPasswordConfirm" type="password" class="form-control" placeholder="Repita a senha" minlength="6" autocomplete="new-password" required>
+            </div>
+          </div>
+
+          <div class="form-hint" id="regApprovalHint"></div>
+
+          <button type="submit" id="regSubmitBtn" class="btn btn-primary btn-lg btn-block mt-1">
+            <i data-lucide="user-plus"></i>
+            <span id="regSubmitLabel">Enviar cadastro</span>
+          </button>
+        </form>
+      </div>
+      <!-- VIEW 13: VALORES & FECHAMENTO MENSAL (EXCLUSIVO COORDENADOR) -->
+        <!-- VIEW 13: VALORES & FECHAMENTO MENSAL (EXCLUSIVO COORDENADOR) -->
+        <section id="view-finance-admin" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Valores &amp; Fechamento Mensal</h2>
+              <p class="section-desc" id="finAdminSubtitle">Contagem automática da escala em plantões de 6h, relatórios individuais, faturamento por setor e edição simplificada de valores.</p>
+            </div>
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnToggleFinPrivacyAdmin" data-action="toggle-fin-privacy" title="Ocultar ou exibir valores na tela">
+                <i data-lucide="eye-off" data-privacy-icon></i>
+                <span data-privacy-label>Ocultar valores</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportFinanceCsv">
+                <i data-lucide="file-spreadsheet"></i>
+                <span>Exportar CSV</span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnNewRateItem">
+                <i data-lucide="plus"></i>
+                <span>Novo exame / condição</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" id="finAdminKpiGrid"></div>
+
+          <div class="sector-tabs" id="finAdminSectorTabs"></div>
+
+          <div class="toolbar">
+            <div class="segmented" id="finAdminTabSeg">
+              <button type="button" class="segmented-btn active" data-fin-admin-tab="CLOSINGS">
+                <i data-lucide="table-2" style="width:14px;height:14px;"></i>
+                <span>Relatório Geral</span>
+              </button>
+              <button type="button" class="segmented-btn" data-fin-admin-tab="INDIVIDUAL">
+                <i data-lucide="user-check" style="width:14px;height:14px;"></i>
+                <span>Relatório Individual</span>
+              </button>
+              <button type="button" class="segmented-btn" data-fin-admin-tab="BILLING">
+                <i data-lucide="file-text" style="width:14px;height:14px;"></i>
+                <span>Faturamento</span>
+              </button>
+              <button type="button" class="segmented-btn" data-fin-admin-tab="RATES">
+                <i data-lucide="sliders-horizontal" style="width:14px;height:14px;"></i>
+                <span>Valores &amp; Exames</span>
+              </button>
+            </div>
+
+            <div class="filter-bar" id="finClosingsFilterBar">
+              <div class="search-input-wrap">
+                <i data-lucide="search"></i>
+                <input type="search" id="finClosingSearch" class="form-control form-control-sm" placeholder="Buscar médico ou CRM...">
+              </div>
+              <select id="finClosingStatusFilter" class="form-control form-control-sm" style="width:auto;min-width:165px;" aria-label="Filtrar status de NF">
+                <option value="ALL">Todos os status NF</option>
+                <option value="EM_CONFERENCIA">Em conferência</option>
+                <option value="LIBERADO_NF">Liberado para NF</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Aba 1: Relatório Geral & Fechamento (Plantonista · Total 6h · Exames · Subtotais · Total) -->
+          <div id="finAdminClosingsPanel" class="card">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Plantonista / CRM</th>
+                    <th>Setor</th>
+                    <th>Total Plantões (6h)</th>
+                    <th>Exames / Acionamentos</th>
+                    <th>Subtotal Plantões</th>
+                    <th>Subtotal Exames</th>
+                    <th>Total a Pagar</th>
+                    <th>Status NF</th>
+                    <th style="text-align:right;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="finClosingsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Aba 2: Relatório Individual por Médico (Visão do Coordenador) -->
+          <div id="finAdminIndividualPanel" class="hidden flex-col gap-4">
+            <div class="billing-toolbar-card">
+              <div class="flex items-center flex-wrap gap-2" style="flex:1;min-width:240px;">
+                <label class="form-label" for="finIndDoctorSelect" style="margin:0;white-space:nowrap;">Plantonista:</label>
+                <select id="finIndDoctorSelect" class="form-control form-control-sm" style="max-width:380px;"></select>
+              </div>
+              <div class="flex items-center flex-wrap gap-2" id="finIndActionBtns"></div>
+            </div>
+            <div id="finIndReportContainer"></div>
+          </div>
+
+          <!-- Aba 3: Faturamento Separado por Setor -->
+          <div id="finAdminBillingPanel" class="hidden flex-col gap-4">
+            <div class="billing-toolbar-card">
+              <div class="flex items-center flex-wrap gap-3">
+                <select id="finBillingStatusFilter" class="form-control form-control-sm" style="width:auto;min-width:190px;" aria-label="Filtrar médicos no faturamento">
+                  <option value="ALL">Todos os médicos do mês</option>
+                  <option value="LIBERADO_NF">Somente NFs liberadas</option>
+                </select>
+                <label class="flex items-center gap-2 text-sm muted" style="cursor:pointer;">
+                  <input type="checkbox" id="finBillingHideZero" checked>
+                  <span>Ocultar R$ 0,00</span>
+                </label>
+                <label class="flex items-center gap-2 text-sm muted" style="cursor:pointer;">
+                  <input type="checkbox" id="finBillingIncludeCoord" checked>
+                  <span>Incluir Coordenação Médica</span>
+                </label>
+              </div>
+              <div class="flex items-center flex-wrap gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnCopyBillingReport">
+                  <i data-lucide="copy"></i>
+                  <span>Copiar p/ Faturamento</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnExportBillingCsv">
+                  <i data-lucide="file-spreadsheet"></i>
+                  <span>CSV por Setor</span>
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnPrintBillingReport">
+                  <i data-lucide="printer"></i>
+                  <span>Imprimir / PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="finBillingSectorsContainer" class="flex-col gap-4"></div>
+
+            <div class="billing-grand-card">
+              <div>
+                <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.06em;">
+                  Fechamento Total Geral · <span id="finBillingMonthTag">—</span>
+                </div>
+                <div class="text-xs muted mt-1" id="finBillingGrandMeta">Soma de todos os setores listados</div>
+              </div>
+              <div class="billing-grand-val money-val" id="finBillingGrandTotal">R$ 0,00</div>
+            </div>
+          </div>
+
+          <!-- Aba 4: Edição Simplificada de Valores Base (6h, Acionamento, Coordenação) + Tipos de Exames -->
+          <div id="finAdminRatesPanel" class="hidden flex-col gap-4">
+            <div>
+              <div class="text-xs font-bold muted mb-2" style="text-transform:uppercase;letter-spacing:0.06em;">
+                Valores Fixos Base (Edição Rápida)
+              </div>
+              <div id="finBaseRatesGrid" class="base-rates-grid"></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.06em;">
+                  Tipos de Exames &amp; Condições (Editáveis / Excluíveis)
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnNewExamRateInline">
+                  <i data-lucide="plus"></i>
+                  <span>Adicionar tipo de exame</span>
+                </button>
+              </div>
+              <div id="finRatesGrid" class="rate-grid"></div>
+            </div>
+          </div>
+        </section>
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       3. APLICAÇÃO PRINCIPAL (SIDEBAR + TOPBAR + CONTEÚDO + BOTTOM NAV)
+       ======================================================================== -->
+  <div id="appShell" class="app-shell hidden">
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <!-- Barra Lateral -->
+    <aside id="sidebar" class="sidebar" aria-label="Navegação principal">
+      <div class="sidebar-head">
+        <div class="auth-brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>
+            </svg>
+          </div>
+          <div style="min-width:0;">
+            <div class="brand-name truncate" id="sideAppName">PlantãoImagem</div>
+            <div class="brand-sub truncate" id="sideHospitalName">Diagnóstico por Imagem</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon sidebar-close" id="sidebarCloseBtn" title="Recolher menu" aria-label="Recolher menu">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-scroll">
+        <div class="nav-group">
+          <div class="nav-group-label">Principal</div>
+          <button type="button" class="nav-item active" data-view="overview">
+            <i data-lucide="layout-dashboard"></i>
+            <span class="nav-label">Visão Geral</span>
+          </button>
+          <button type="button" class="nav-item" data-view="schedule">
+            <i data-lucide="calendar-days"></i>
+            <span class="nav-label">Escala Mensal</span>
+          </button>
+          <button type="button" class="nav-item" data-view="offers">
+            <i data-lucide="hand-helping"></i>
+            <span class="nav-label">Ofertas &amp; Aceites</span>
+            <span class="nav-badge nav-badge-amber hidden" id="badgeOffers">0</span>
+          </button>
+          <button type="button" class="nav-item" data-view="my-finance">
+            <i data-lucide="wallet"></i>
+            <span class="nav-label">Meus Valores</span>
+            <span class="nav-badge hidden" id="badgeMyNf" style="background:var(--success);">NF</span>
+          </button>
+        </div>
+
+        <div class="nav-group" id="sidebarSectorsGroup">
+          <div class="nav-group-label">Setores</div>
+          <div id="sidebarSectorsList"></div>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Comunicação &amp; Equipe</div>
+          <button type="button" class="nav-item" data-view="notices">
+            <i data-lucide="megaphone"></i>
+            <span class="nav-label">Mural de Avisos</span>
+            <span class="nav-badge hidden" id="badgeNotices">0</span>
+          </button>
+          <button type="button" class="nav-item" data-view="team">
+            <i data-lucide="users"></i>
+            <span class="nav-label">Equipe</span>
+          </button>
+        </div>
+
+        <div class="nav-group hidden" id="sidebarAdminGroup">
+          <div class="nav-group-label">Coordenação</div>
+          <button type="button" class="nav-item" data-view="fixed-schedule">
+            <i data-lucide="calendar-sync"></i>
+            <span class="nav-label">Escala Fixa</span>
+          </button>
+          <button type="button" class="nav-item" data-view="finance-admin">
+            <i data-lucide="banknote"></i>
+            <span class="nav-label">Valores &amp; Fechamento</span>
+          </button>
+          <button type="button" class="nav-item" data-view="logs">
+            <i data-lucide="clipboard-list"></i>
+            <span class="nav-label">Registro / LGPD</span>
+          </button>
+          <button type="button" class="nav-item" data-view="users">
+            <i data-lucide="user-check"></i>
+            <span class="nav-label">Usuários &amp; CRMs</span>
+            <span class="nav-badge hidden" id="badgePendingUsers">0</span>
+          </button>
+          <button type="button" class="nav-item" data-view="sectors">
+            <i data-lucide="building-2"></i>
+            <span class="nav-label">Gerenciar Setores</span>
+          </button>
+          <button type="button" class="nav-item" data-view="settings">
+            <i data-lucide="settings"></i>
+            <span class="nav-label">Configurações &amp; QR</span>
+          </button>
+          <button type="button" class="nav-item" data-view="audit">
+            <i data-lucide="history"></i>
+            <span class="nav-label">Auditoria</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="user-chip">
+          <div class="avatar avatar-sm" id="sideUserAvatar">--</div>
+          <div class="user-chip-info">
+            <div class="user-chip-name" id="sideUserName">Médico</div>
+            <div class="user-chip-meta" id="sideUserCrm">CRM</div>
+          </div>
+        </div>
+        <div class="sidebar-foot-actions">
+          <button type="button" class="sidebar-foot-btn" id="sidePasswordBtn">
+            <i data-lucide="key-round" style="width:14px;height:14px;"></i>
+            <span>Senha</span>
+          </button>
+          <button type="button" class="sidebar-foot-btn" id="sideLogoutBtn">
+            <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+            <span>Sair</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Área Principal -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-ghost btn-icon menu-toggle" id="menuToggleBtn" title="Mostrar / ocultar menu" aria-label="Alternar menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="topbar-title-wrap">
+            <h1 class="topbar-title" id="topbarTitle">Visão Geral</h1>
+            <div class="topbar-subtitle" id="topbarSubtitle">Cobertura em tempo real e ofertas do setor</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" class="cmdk-trigger" id="cmdkTriggerBtn" title="Busca rápida (Ctrl+K)">
+            <i data-lucide="search" style="width:15px;height:15px;"></i>
+            <span>Buscar...</span>
+            <kbd class="cmdk-kbd">Ctrl K</kbd>
+          </button>
+
+          <div class="month-switcher" id="monthSwitcher" aria-label="Selecionar mês">
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" id="prevMonthBtn" title="Mês anterior" aria-label="Mês anterior">
+              <i data-lucide="chevron-left"></i>
+            </button>
+            <div class="month-switcher-label" id="monthLabel">Dezembro 2026</div>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" id="nextMonthBtn" title="Próximo mês" aria-label="Próximo mês">
+              <i data-lucide="chevron-right"></i>
+            </button>
+          </div>
+
+          <button type="button" class="btn btn-secondary btn-icon" id="refreshBtn" title="Atualizar dados da planilha" aria-label="Atualizar dados">
+            <i data-lucide="refresh-cw"></i>
+          </button>
+
+          <button type="button" class="btn btn-secondary btn-icon" id="themeToggleBtn" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+            <i data-lucide="moon" data-theme-icon></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Faixa de pré-visualização (exclusiva do Coordenador) -->
+      <div id="previewBanner" class="preview-banner hidden">
+        <div class="flex items-center gap-2">
+          <i data-lucide="eye" style="width:16px;height:16px;color:var(--warning);flex-shrink:0;"></i>
+          <span id="previewBannerText">Pré-visualizando como plantonista.</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="exitPreviewBtn">Voltar à visão de Coordenador</button>
+      </div>
+
+      <main class="content-area">
+
+        <!-- Banner Dinâmico de Ofertas Ativas no Setor -->
+        <div id="globalOffersBanner" class="offers-alert-banner hidden no-print" role="region" aria-label="Plantões ofertados no setor">
+          <div class="offers-alert-left">
+            <span class="offers-alert-pulse" aria-hidden="true"></span>
+            <div style="min-width:0;flex:1;">
+              <div class="offers-alert-title" id="globalOffersTitle">Há plantões sendo ofertados no seu setor</div>
+              <div class="offers-alert-sub" id="globalOffersSub">Clique em uma oferta para visualizar os detalhes ou aceitar imediatamente.</div>
+              <div class="offers-alert-chips" id="globalOffersChips"></div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-warning btn-sm" data-goto-view="offers">
+            <i data-lucide="hand-helping"></i>
+            <span>Ver ofertas</span>
+          </button>
+        </div>
+
+        <!-- VIEW 1: VISÃO GERAL -->
+        <section id="view-overview" class="view-section anim-in">
+          <div id="liveHero" class="live-hero">
+            <div class="live-hero-head">
+              <div class="live-status">
+                <span class="live-dot"></span>
+                <span>Agora no Hospital</span>
+              </div>
+              <div class="live-clock" id="liveClock">--:--</div>
+            </div>
+            <div class="live-grid" id="liveGrid"></div>
+          </div>
+
+          <div class="kpi-grid" id="kpiGrid"></div>
+
+          <div class="charts-grid">
+            <div class="chart-card">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="card-title" id="chartDistTitle">Distribuição de Plantões</h2>
+                  <p class="card-subtitle" id="chartDistSubtitle">Volume mensal no período selecionado</p>
+                </div>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas id="chartDistribution"></canvas>
+              </div>
+            </div>
+
+            <div class="chart-card">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="card-title" id="chartEquityTitle">Equidade da Escala</h2>
+                  <p class="card-subtitle" id="chartEquitySubtitle">Comparativo de plantões no mês</p>
+                </div>
+              </div>
+              <div class="chart-canvas-wrap">
+                <canvas id="chartEquity"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Plantões Ofertados no Setor</h2>
+                  <p class="card-subtitle">Disponíveis para aceite imediato</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-goto-view="offers">Ver todos</button>
+              </div>
+              <div class="card-body" id="overviewOffersBox"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Últimas Interações &amp; Avisos</h2>
+                  <p class="card-subtitle">Plantões assumidos recentemente e mural oficial</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" data-goto-view="notices">Ir ao mural</button>
+              </div>
+              <div class="card-body" id="overviewActivityBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: ESCALA MENSAL -->
+        <section id="view-schedule" class="view-section hidden">
+          <div class="section-header no-print">
+            <div>
+              <h2 class="section-title" id="scheduleSectionTitle">Escala Mensal</h2>
+              <p class="section-desc" id="scheduleSectionDesc">07:00 (6h) · 13:00 (6h) · 19:00 (12h noturno). Clique no seu nome para ofertar.</p>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button" class="btn btn-warning btn-sm physician-only hidden" id="btnQuickOfferShift">
+                <i data-lucide="hand-helping"></i>
+                <span>Ofertar plantão</span>
+              </button>
+
+              <button type="button" class="btn btn-primary btn-sm coord-only hidden" id="btnGotoFixedFromSched">
+                <i data-lucide="calendar-sync"></i>
+                <span>Escala Fixa</span>
+              </button>
+
+              <div class="action-menu" id="scheduleActionMenu">
+                <button type="button" class="btn btn-secondary btn-sm" id="scheduleActionMenuBtn" aria-haspopup="true" aria-expanded="false">
+                  <i data-lucide="sliders-horizontal"></i>
+                  <span>Ações</span>
+                  <i data-lucide="chevron-down" style="width:14px;height:14px;"></i>
+                </button>
+                <div class="action-menu-panel hidden" id="scheduleActionMenuPanel" role="menu">
+                  <button type="button" class="action-menu-item coord-only hidden" id="menuNewShiftBtn" role="menuitem">
+                    <i data-lucide="plus-circle"></i>
+                    <span>Ajustar / Novo plantão pontual</span>
+                  </button>
+                  <div class="action-menu-divider coord-only hidden"></div>
+                  <button type="button" class="action-menu-item" id="btnExportCsv" role="menuitem">
+                    <i data-lucide="file-spreadsheet"></i>
+                    <span>Exportar CSV (Excel)...</span>
+                  </button>
+                  <button type="button" class="action-menu-item" id="btnExportIcs" role="menuitem">
+                    <i data-lucide="download"></i>
+                    <span>Exportar agenda (.ICS)...</span>
+                  </button>
+                  <button type="button" class="action-menu-item" id="btnPrintSchedule" role="menuitem">
+                    <i data-lucide="printer"></i>
+                    <span>Imprimir / Salvar PDF...</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sector-tabs no-print" id="scheduleSectorTabs"></div>
+
+          <div class="toolbar no-print">
+            <div class="segmented" role="tablist" aria-label="Formato de visualização">
+              <button type="button" class="segmented-btn active" data-cal-mode="calendar">
+                <i data-lucide="calendar-days" style="width:14px;height:14px;"></i>
+                <span>Calendário</span>
+              </button>
+              <button type="button" class="segmented-btn" data-cal-mode="table">
+                <i data-lucide="list" style="width:14px;height:14px;"></i>
+                <span>Lista</span>
+              </button>
+            </div>
+
+            <div class="filter-bar">
+              <div class="search-input-wrap">
+                <i data-lucide="search"></i>
+                <input type="search" id="shiftSearchInput" class="form-control form-control-sm" placeholder="Buscar médico ou horário...">
+              </div>
+              <select id="shiftStatusFilter" class="form-control form-control-sm" style="width:auto;min-width:148px;" aria-label="Filtrar estado">
+                <option value="ALL">Todos os períodos</option>
+                <option value="OFFERED">Somente ofertados</option>
+                <option value="INTERACTED">Aceitos / Interagidos</option>
+                <option value="OPEN">Sem plantonista</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="shiftMineOnlyBtn" aria-pressed="false">
+                <i data-lucide="sparkles"></i>
+                <span>Meus plantões</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="scheduleCalendarWrap" class="cal-wrap">
+            <div class="cal-legend no-print">
+              <span class="legend-item"><span class="legend-swatch mine"></span>Seu plantão</span>
+              <span class="legend-item"><span class="legend-swatch offered"></span>Ofertado (disponível)</span>
+              <span class="legend-item"><span class="legend-swatch interacted"></span>Aceito / Interagido (⇄)</span>
+              <span class="legend-item"><span class="legend-swatch open"></span>Sem escala</span>
+              <span class="text-xs muted" style="margin-left:auto;">07:00–13:00 (6h) · 13:00–19:00 (6h) · 19:00–07:00 (12h)</span>
+            </div>
+            <div class="cal-scroll">
+              <div class="cal-grid-wrap">
+                <div class="cal-weekdays">
+                  <div class="cal-weekday">Dom</div>
+                  <div class="cal-weekday">Seg</div>
+                  <div class="cal-weekday">Ter</div>
+                  <div class="cal-weekday">Qua</div>
+                  <div class="cal-weekday">Qui</div>
+                  <div class="cal-weekday">Sex</div>
+                  <div class="cal-weekday">Sáb</div>
+                </div>
+                <div id="calendarGrid" class="cal-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="scheduleTableWrap" class="card hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Período</th>
+                    <th>Setor</th>
+                    <th>Plantonista</th>
+                    <th>Situação</th>
+                    <th>Interação / Obs.</th>
+                    <th class="no-print" style="text-align:right;">Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: OFERTAS & ACEITES -->
+        <section id="view-offers" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Ofertas &amp; Aceites</h2>
+              <p class="section-desc">Oferte períodos do seu plantão ou aceite plantões disponibilizados por colegas do seu setor.</p>
+            </div>
+            <button type="button" class="btn btn-warning btn-sm" id="btnOfferFromOffersView">
+              <i data-lucide="hand-helping"></i>
+              <span>Ofertar meu plantão</span>
+            </button>
+          </div>
+
+          <div class="sector-tabs" id="offersSectorTabs"></div>
+
+          <div class="toolbar">
+            <div class="segmented" id="offersTabSeg">
+              <button type="button" class="segmented-btn active" data-offers-tab="AVAILABLE">Ofertados agora</button>
+              <button type="button" class="segmented-btn" data-offers-tab="MINE">Minhas ofertas</button>
+              <button type="button" class="segmented-btn" data-offers-tab="INTERACTED">Aceitos / Interagidos</button>
+              <button type="button" class="segmented-btn" data-offers-tab="OPEN">Vagas abertas</button>
+            </div>
+          </div>
+
+          <div id="offersGrid" class="offers-grid"></div>
+        </section>
+
+        <!-- VIEW 4: ESCALA FIXA (COORDENADOR) -->
+        <section id="view-fixed-schedule" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Escala Fixa Recorrente</h2>
+              <p class="section-desc">Defina os plantonistas fixos por dia da semana, recorrência mensal (incluindo 5º sábado/domingo) e horário.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnNewFixedRule">
+              <i data-lucide="plus"></i>
+              <span>Nova regra fixa</span>
+            </button>
+          </div>
+
+          <div class="sector-tabs" id="fixedSectorTabs"></div>
+
+          <div class="toolbar">
+            <div class="filter-bar">
+              <select id="fixedDayFilter" class="form-control form-control-sm" style="width:auto;min-width:140px;" aria-label="Filtrar dia da semana">
+                <option value="ALL">Todos os dias</option>
+                <option value="1">Segunda-feira</option>
+                <option value="2">Terça-feira</option>
+                <option value="3">Quarta-feira</option>
+                <option value="4">Quinta-feira</option>
+                <option value="5">Sexta-feira</option>
+                <option value="6">Sábado</option>
+                <option value="0">Domingo</option>
+              </select>
+              <select id="fixedSlotFilter" class="form-control form-control-sm" style="width:auto;min-width:155px;" aria-label="Filtrar horário">
+                <option value="ALL">Todos os horários</option>
+                <option value="07:00">07:00 – 13:00 (6h)</option>
+                <option value="13:00">13:00 – 19:00 (6h)</option>
+                <option value="19:00">19:00 – 07:00 (12h)</option>
+              </select>
+            </div>
+            <div class="text-xs muted">
+              Dica: regras específicas (ex.: <strong>5º sábado</strong>) sobrepõem automaticamente a regra semanal naquele dia.
+            </div>
+          </div>
+
+          <div id="fixedRulesGrid" class="fixed-rules-grid"></div>
+        </section>
+
+        <!-- VIEW 5: REGISTRO DE PLANTÃO / LGPD (COORDENADOR) -->
+        <section id="view-logs" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Registro de Plantão (Coordenação)</h2>
+              <p class="section-desc">Controle administrativo de check-in, produtividade agregada e intercorrências operacionais.</p>
+            </div>
+          </div>
+
+          <div id="lgpdBanner" class="lgpd-banner">
+            <i data-lucide="shield-alert" style="width:20px;height:20px;"></i>
+            <div>
+              <strong>Aviso de Privacidade (LGPD):</strong>
+              <span id="lgpdBannerText">Não registre nomes, CPF, prontuário ou dados clínicos identificáveis de pacientes neste campo.</span>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Novo registro</h3>
+                  <p class="card-subtitle">Função exclusiva da Coordenação Médica</p>
+                </div>
+              </div>
+              <form id="shiftLogForm" class="card-body flex-col gap-3">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="logDate">Data do plantão</label>
+                    <input id="logDate" type="date" class="form-control" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="logSector">Setor</label>
+                    <select id="logSector" class="form-control" required></select>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="logDoctor">Médico plantonista</label>
+                  <select id="logDoctor" class="form-control" required></select>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="logShiftId">Plantão vinculado <span class="faint">(opcional)</span></label>
+                  <select id="logShiftId" class="form-control">
+                    <option value="">Sem vínculo específico</option>
+                  </select>
+                </div>
+
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="logCheckin">Check-in</label>
+                    <input id="logCheckin" type="time" class="form-control">
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="logCheckout">Check-out</label>
+                    <input id="logCheckout" type="time" class="form-control">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="logExamCount">Quantidade de exames realizados</label>
+                  <input id="logExamCount" type="number" min="0" step="1" class="form-control" placeholder="0" value="0">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="logNotes">Ocorrências operacionais (sem dados de pacientes)</label>
+                  <textarea id="logNotes" class="form-control" maxlength="500" placeholder="Ex.: sala 2 em manutenção preventiva, cobertura sem intercorrências..."></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="btnSaveLog">
+                  <i data-lucide="check-circle-2"></i>
+                  <span>Gravar registro</span>
+                </button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Histórico recente</h3>
+                  <p class="card-subtitle">Registros gravados na planilha</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Médico</th>
+                      <th>Horário</th>
+                      <th>Exames</th>
+                      <th>Ocorrências</th>
+                    </tr>
+                  </thead>
+                  <tbody id="logsTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: MURAL DE AVISOS -->
+        <section id="view-notices" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Mural de Avisos</h2>
+              <p class="section-desc">Comunicados oficiais da Coordenação com confirmação individual de leitura.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm coord-only hidden" id="btnNewNotice">
+              <i data-lucide="plus"></i>
+              <span>Novo aviso</span>
+            </button>
+          </div>
+
+          <div class="toolbar">
+            <div class="segmented" id="noticeFilterSeg">
+              <button type="button" class="segmented-btn active" data-notice-filter="ACTIVE">Ativos</button>
+              <button type="button" class="segmented-btn" data-notice-filter="UNREAD">Não lidos</button>
+              <button type="button" class="segmented-btn coord-only hidden" data-notice-filter="ARCHIVED">Arquivados</button>
+            </div>
+          </div>
+
+          <div id="noticeList" class="notice-list"></div>
+        </section>
+
+        <!-- VIEW 7: EQUIPE MÉDICA -->
+        <section id="view-team" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Equipe Médica</h2>
+              <p class="section-desc">Corpo clínico ativo e nome exibido no calendário (com diferenciação automática para nomes iguais).</p>
+            </div>
+            <div class="search-input-wrap">
+              <i data-lucide="search"></i>
+              <input type="search" id="teamSearchInput" class="form-control form-control-sm" placeholder="Buscar por nome ou CRM...">
+            </div>
+          </div>
+
+          <div class="sector-tabs" id="teamSectorTabs"></div>
+          <div id="teamGrid" class="team-grid"></div>
+        </section>
+
+        <!-- VIEW 8: USUÁRIOS & CRMs (COORDENADOR) -->
+        <section id="view-users" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Usuários &amp; CRMs</h2>
+              <p class="section-desc">Aprove novos cadastros, ajuste setores, perfis ou redefina senhas.</p>
+            </div>
+            <div class="filter-bar">
+              <div class="search-input-wrap">
+                <i data-lucide="search"></i>
+                <input type="search" id="usersSearchInput" class="form-control form-control-sm" placeholder="Buscar nome ou CRM...">
+              </div>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="segmented" id="userStatusFilter">
+              <button type="button" class="segmented-btn active" data-user-filter="ALL">Todos</button>
+              <button type="button" class="segmented-btn" data-user-filter="PENDING">Pendentes</button>
+              <button type="button" class="segmented-btn" data-user-filter="ACTIVE">Ativos</button>
+              <button type="button" class="segmented-btn" data-user-filter="BLOCKED">Bloqueados</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Médico</th>
+                    <th>Nome na Escala</th>
+                    <th>CRM</th>
+                    <th>Setor</th>
+                    <th>Perfil</th>
+                    <th>Status</th>
+                    <th style="text-align:right;">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 9: GERENCIAR SETORES (COORDENADOR) -->
+        <section id="view-sectors" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Setores</h2>
+              <p class="section-desc">Edite nomes, cores ou adicione novas áreas ao serviço.</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnNewSector">
+              <i data-lucide="plus"></i>
+              <span>Novo setor</span>
+            </button>
+          </div>
+          <div id="sectorMgmtGrid" class="sector-mgmt-grid"></div>
+        </section>
+
+        <!-- VIEW 10: CONFIGURAÇÕES, NOTIFICAÇÕES & QR CODE (COORDENADOR) -->
+        <section id="view-settings" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Configurações &amp; Compartilhamento</h2>
+              <p class="section-desc">Parâmetros gerais, notificações por e-mail (Notificacoes.gs), pré-visualização por setor e QR Code.</p>
+            </div>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Parâmetros Gerais &amp; E-mails</h3>
+                  <p class="card-subtitle">Gravados diretamente na aba Config da planilha</p>
+                </div>
+              </div>
+              <form id="settingsForm" class="card-body flex-col gap-3">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="cfgAppName">Nome do aplicativo</label>
+                    <input id="cfgAppName" type="text" class="form-control" maxlength="60" required>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="cfgHospitalName">Instituição / Serviço</label>
+                    <input id="cfgHospitalName" type="text" class="form-control" maxlength="80" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="cfgFriendlyLink">Link amigável / curto <span class="faint">(opcional)</span></label>
+                  <input id="cfgFriendlyLink" type="url" class="form-control" placeholder="https://seu-link.exemplo/plantao">
+                  <div class="form-hint">Usado no QR Code, botão copiar link e nos botões dos e-mails enviados.</div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="cfgSessionTtl">Tempo de sessão (segundos)</label>
+                  <input id="cfgSessionTtl" type="number" min="300" max="21600" step="300" class="form-control">
+                  <div class="form-hint">De 300 s (5 min) até 21.600 s (6 horas — limite do cache do Apps Script).</div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="cfgLgpdNotice">Aviso LGPD no registro de plantão</label>
+                  <textarea id="cfgLgpdNotice" class="form-control" maxlength="400"></textarea>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Exigir aprovação no cadastro</div>
+                    <div class="form-hint">Novos médicos aguardam liberação do Coordenador.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgRequireApproval">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <hr style="border:0;border-top:1px solid var(--border);margin:4px 0;">
+                <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.06em;">Notificações por E-mail (Notificacoes.gs)</div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Ativar notificações por e-mail</div>
+                    <div class="form-hint">Chave geral do módulo Notificacoes.gs.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgNotifActive">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="cfgNotifCoordEmail">E-mail(s) extra da Coordenação <span class="faint">(opcional)</span></label>
+                  <input id="cfgNotifCoordEmail" type="text" class="form-control" placeholder="coordenacao@hospital.com">
+                  <div class="form-hint">Se vazio, utiliza o e-mail dos Coordenadores ativos na aba Usuarios.</div>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Avisar Coordenador em novo cadastro</div>
+                    <div class="form-hint">Envia alerta quando um novo CRM solicitar acesso.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgNotifNewUser">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Avisar setor quando um plantão for ofertado</div>
+                    <div class="form-hint">Notifica colegas ativos do mesmo setor em cópia oculta.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgNotifOfferSector">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Avisar quando uma oferta for aceita</div>
+                    <div class="form-hint">Notifica quem ofertou, quem aceitou e a Coordenação.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgNotifOfferAccept">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Avisar médico quando a Nota Fiscal for liberada</div>
+                    <div class="form-hint">Envia e-mail com o valor total assim que você liberar o fechamento do mês.</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgNotifNfReleased">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block mt-1" id="btnSaveSettings">
+                  <i data-lucide="save"></i>
+                  <span>Salvar configurações</span>
+                </button>
+              </form>
+            </div>
+
+            <div class="flex-col gap-4">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">QR Code &amp; Link de Acesso</h3>
+                    <p class="card-subtitle">Imprima e fixe na sala de laudos para acesso rápido</p>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <div id="qrCodeContainer" class="qr-box"></div>
+                  <div class="copy-link-box">
+                    <input id="shareLinkInput" type="text" class="form-control mono text-sm" readonly>
+                    <button type="button" class="btn btn-primary" id="btnCopyShareLink">
+                      <i data-lucide="copy"></i>
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                  <div class="flex justify-end mt-3">
+                    <button type="button" class="btn btn-secondary btn-sm" id="btnDownloadQr">
+                      <i data-lucide="download"></i>
+                      <span>Baixar QR Code</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h3 class="card-title">Pré-visualizar como Plantonista</h3>
+                    <p class="card-subtitle">Veja exatamente como o médico do setor visualiza a escala</p>
+                  </div>
+                </div>
+                <div class="card-body flex-col gap-3">
+                  <div class="form-group">
+                    <label class="form-label" for="previewSectorSelect">Selecione o setor</label>
+                    <select id="previewSectorSelect" class="form-control"></select>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-block" id="btnStartPreview">
+                    <i data-lucide="eye"></i>
+                    <span>Entrar em modo pré-visualização</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 11: AUDITORIA (COORDENADOR) -->
+        <section id="view-audit" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Trilha de Auditoria</h2>
+              <p class="section-desc">Histórico de escalas fixas, ofertas, aceites e ações administrativas.</p>
+            </div>
+            <div class="filter-bar">
+              <div class="search-input-wrap">
+                <i data-lucide="search"></i>
+                <input type="search" id="auditSearchInput" class="form-control form-control-sm" placeholder="Filtrar ação, CRM ou entidade...">
+              </div>
+              <button type="button" class="btn btn-danger-soft btn-sm" id="btnClearAudit">
+                <i data-lucide="trash-2"></i>
+                <span>Limpar auditoria</span>
+              </button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Data / Hora</th>
+                    <th>Responsável</th>
+                    <th>Ação</th>
+                    <th>Entidade</th>
+                    <th>Setor</th>
+                    <th>Detalhes</th>
+                  </tr>
+                </thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+<!-- VIEW 12: MEUS VALORES & CONTROLE PESSOAL (TODOS OS MÉDICOS) -->
+        <section id="view-my-finance" class="view-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Meus Valores &amp; Controle</h2>
+              <p class="section-desc" id="myFinSubtitle">Demonstrativo individual da competência selecionada e anotações para conferência própria.</p>
+            </div>
+            <div class="flex items-center flex-wrap gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnToggleFinPrivacy" title="Ocultar ou exibir valores na tela">
+                <i data-lucide="eye-off" data-privacy-icon></i>
+                <span data-privacy-label>Ocultar valores</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnCopyNfSummary">
+                <i data-lucide="copy"></i>
+                <span>Copiar p/ contador</span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPrintMyStatement">
+                <i data-lucide="printer"></i>
+                <span>Imprimir demonstrativo</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Faixa de Status da Nota Fiscal (Liberada vs. Ainda em conferência) -->
+          <div id="myNfStatusBanner" class="nf-status-banner nf-pending">
+            <div class="nf-status-left">
+              <div class="nf-status-icon">
+                <i data-lucide="clock" id="myNfStatusIcon"></i>
+              </div>
+              <div style="min-width:0;flex:1;">
+                <div class="nf-status-title" id="myNfStatusTitle">Em conferência — ainda não solicitar Nota Fiscal</div>
+                <div class="nf-status-desc" id="myNfStatusDesc">
+                  Aguarde a conferência final e a liberação da Coordenação Médica antes de solicitar a emissão da NF ao seu contador.
+                </div>
+              </div>
+            </div>
+            <span class="badge badge-amber" id="myNfStatusBadge">Aguardando liberação</span>
+          </div>
+
+          <div class="grid-2" style="align-items:start;">
+            <!-- Coluna 1: Demonstrativo Oficial (somente leitura) -->
+            <div class="fin-hero-card">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.06em;">
+                    Total Oficial · <span id="myFinMonthTag">—</span>
+                  </div>
+                  <div class="fin-total-display money-val mt-1" id="myFinGrandTotal">R$ 0,00</div>
+                  <div class="text-xs muted mt-1" id="myFinSectorTag">—</div>
+                </div>
+                <span class="badge badge-slate">Somente leitura</span>
+              </div>
+
+              <div id="myFinBreakdown" class="fin-breakdown-list"></div>
+
+              <div id="myFinCoordObsBox" class="personal-control-note hidden"></div>
+              <!-- Bloco exclusivo do Coordenador: valor da Coordenação + opção de NF separada -->
+              <div id="myFinCoordFeeCard" class="coord-fee-card coord-only hidden">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <div>
+                    <div class="text-xs font-bold" style="color:var(--primary);text-transform:uppercase;letter-spacing:0.05em;">
+                      Coordenação Médica
+                    </div>
+                    <div class="font-bold money-val" style="font-size:1.25rem;" id="myCoordFeeVal">R$ 0,00</div>
+                  </div>
+                  <span class="badge badge-violet" id="myCoordNfModeBadge">Nota separada</span>
+                </div>
+
+                <label class="flex items-center gap-2 text-xs font-semibold" style="cursor:pointer;">
+                  <input type="checkbox" id="myCoordSeparateNf" checked>
+                  <span>Emitir notas separadas (1 NF da produção individual + 1 NF da Coordenação Médica)</span>
+                </label>
+
+                <div class="text-xs muted" id="myCoordCombinedHint">
+                  NF 1 (Produção): R$ 0,00 · NF 2 (Coordenação): R$ 0,00
+                </div>
+
+                <div class="flex items-center flex-wrap gap-2">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyCoordNf">
+                    <i data-lucide="copy"></i>
+                    <span>Copiar NF Coordenação</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnPrintCoordNf">
+                    <i data-lucide="printer"></i>
+                    <span>Imprimir NF Coordenação</span>
+                  </button>
+                </div>
+              </div>
+              <div class="form-hint">
+                Valores e quantidades oficiais são conferidos e lançados exclusivamente pela Coordenação Médica.
+              </div>
+            </div>
+
+            <!-- Coluna 2: Controle Pessoal do Médico -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Meu Controle Pessoal</h3>
+                  <p class="card-subtitle">Anote seus exames extras e acionamentos para conferência própria</p>
+                </div>
+              </div>
+
+              <div class="card-body flex-col gap-3">
+                <div class="personal-control-note">
+                  Este bloco é <strong>privado do seu acesso</strong> para você anotar exames extras (como TVP) e/ou acionamentos e exames específicos. Ele serve apenas para sua conferência pessoal e não altera o fechamento oficial.
+                </div>
+
+                <form id="personalControlForm" class="flex-col gap-3">
+                  <div class="form-grid">
+                    <div class="form-group">
+                      <label class="form-label" for="pcDate">Data</label>
+                      <input id="pcDate" type="date" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label" for="pcQty">Quantidade</label>
+                      <input id="pcQty" type="number" min="1" max="999" value="1" class="form-control" required>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="pcItem">Exame / Acionamento / Condição</label>
+                    <select id="pcItem" class="form-control" required>
+                      <option value="">Carregando itens do setor...</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="pcObs">Observação <span class="faint">(opcional — sem dados de paciente)</span></label>
+                    <input id="pcObs" type="text" class="form-control" maxlength="220" placeholder="Ex.: plantão noturno, acionamento de sábado...">
+                  </div>
+
+                  <button type="submit" class="btn btn-primary btn-block" id="btnSavePersonalControl">
+                    <i data-lucide="plus"></i>
+                    <span>Adicionar ao meu controle</span>
+                  </button>
+                </form>
+
+                <div id="personalControlSummaryStrip" class="personal-summary-strip">
+                  <span class="muted font-semibold">Estimativa do meu controle no mês:</span>
+                  <strong class="money-val" id="pcEstimatedTotal">R$ 0,00</strong>
+                </div>
+
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Data</th>
+                        <th>Item</th>
+                        <th>Qtd</th>
+                        <th style="text-align:right;">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody id="personalControlTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Navigation (Mobile) -->
+    <nav class="bottom-nav no-print" id="bottomNav" aria-label="Navegação móvel">
+      <button type="button" class="bottom-nav-item active" data-view="overview">
+        <i data-lucide="layout-dashboard"></i>
+        <span>Início</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-view="schedule">
+        <i data-lucide="calendar-days"></i>
+        <span>Escala</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-view="offers">
+        <i data-lucide="hand-helping"></i>
+        <span>Ofertas</span>
+        <span class="bottom-nav-dot hidden" id="mobileBadgeOffers">0</span>
+      </button>
+      <button type="button" class="bottom-nav-item" data-view="notices">
+        <i data-lucide="megaphone"></i>
+        <span>Avisos</span>
+        <span class="bottom-nav-dot hidden" id="mobileBadgeNotices" style="background:var(--danger);">0</span>
+      </button>
+      <button type="button" class="bottom-nav-item" id="mobileMenuNavBtn">
+        <i data-lucide="menu"></i>
+        <span>Menu</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========================================================================
+       4. PALETA DE COMANDOS (CTRL + K)
+       ======================================================================== -->
+  <div id="cmdkBackdrop" class="cmdk-backdrop hidden" role="dialog" aria-modal="true" aria-label="Busca rápida">
+    <div class="cmdk-box">
+      <div class="cmdk-input-wrap">
+        <i data-lucide="search"></i>
+        <input id="cmdkInput" type="text" class="cmdk-input" placeholder="Ir para seção, buscar médico, CRM ou comando..." autocomplete="off">
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" id="cmdkCloseBtn" aria-label="Fechar busca">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div id="cmdkResults" class="cmdk-results"></div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       5. MODAIS REUTILIZÁVEIS
+       ======================================================================== -->
+
+  <!-- Modal: Interação / Edição de Plantão -->
+  <div id="shiftModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shiftModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="shiftModalTitle">Plantão</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="shiftModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="shiftForm">
+        <input type="hidden" id="shiftId">
+        <input type="hidden" id="shiftRegraFixaId">
+        <div class="modal-body flex-col gap-3">
+          <div id="shiftReadonlyDetails" class="hidden"></div>
+
+          <div id="shiftEditFields" class="flex-col gap-3">
+            <div id="shiftCoordInteractionSummary" class="hidden"></div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="shiftSector">Setor</label>
+                <select id="shiftSector" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="shiftDate">Data</label>
+                <input id="shiftDate" type="date" class="form-control" required>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="shiftSlot">Horário fixo</label>
+                <select id="shiftSlot" class="form-control" required>
+                  <option value="07:00">07:00 às 13:00 (Manhã · 6h)</option>
+                  <option value="13:00">13:00 às 19:00 (Tarde · 6h)</option>
+                  <option value="19:00">19:00 às 07:00 (Noturno · 12h)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="shiftStatus">Status</label>
+                <select id="shiftStatus" class="form-control">
+                  <option value="SCHEDULED">Escalado</option>
+                  <option value="OFFERED">Ofertado</option>
+                  <option value="OPEN">Vaga aberta</option>
+                  <option value="CANCELLED">Cancelado</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="shiftDoctor">Médico plantonista (vazio = vaga aberta)</label>
+              <select id="shiftDoctor" class="form-control"></select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="shiftObs">Observações</label>
+              <textarea id="shiftObs" class="form-control" maxlength="300" placeholder="Ajuste pontual para este dia..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer" id="shiftModalFooter"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ofertar Meu Plantão (Mês -> Dia -> Período) -->
+  <div id="offerQuickModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offerQuickModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="offerQuickModalTitle">Ofertar Meu Plantão</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="offerQuickModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="offerQuickForm">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-group">
+            <label class="form-label" for="offerQuickMonth">Mês</label>
+            <select id="offerQuickMonth" class="form-control" required></select>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="offerQuickDay">Dia</label>
+              <select id="offerQuickDay" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="offerQuickSlot">Período</label>
+              <select id="offerQuickSlot" class="form-control" required></select>
+            </div>
+          </div>
+
+          <div id="offerQuickEmptyHint" class="form-hint hidden" style="color:var(--warning);">
+            Você não possui plantões futuros disponíveis para ofertar neste mês. Selecione outro mês acima.
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="offerQuickReason">Observação / motivo <span class="faint">(opcional)</span></label>
+            <textarea id="offerQuickReason" class="form-control" maxlength="300" placeholder="Ex.: congresso médico, compromisso pessoal, possibilidade de troca..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="offerQuickModal">Cancelar</button>
+          <button type="submit" class="btn btn-warning" id="btnSubmitQuickOffer">
+            <i data-lucide="hand-helping"></i>
+            <span>Ofertar plantão</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Exportar / Imprimir Escala por Mês -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="exportModalTitle">Exportar / Imprimir Escala</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="exportModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body flex-col gap-3">
+        <div class="form-group">
+          <label class="form-label" for="exportMonthSelect">Selecione o mês da escala</label>
+          <select id="exportMonthSelect" class="form-control"></select>
+        </div>
+
+        <div class="form-group hidden" id="exportSectorGroup">
+          <label class="form-label" for="exportSectorSelect">Setor</label>
+          <select id="exportSectorSelect" class="form-control"></select>
+        </div>
+
+        <div class="form-hint">
+          A impressão / PDF é ajustada automaticamente em paisagem para caber em <strong>1 única página</strong>.
+        </div>
+
+        <div class="flex-col gap-2 mt-1">
+          <button type="button" class="btn btn-primary btn-block" id="btnRunExportPdf">
+            <i data-lucide="printer"></i>
+            <span>Imprimir / Salvar PDF (1 página)</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-block" id="btnRunExportCsv">
+            <i data-lucide="file-spreadsheet"></i>
+            <span>Baixar planilha CSV (Excel)</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-block" id="btnRunExportIcs">
+            <i data-lucide="download"></i>
+            <span>Baixar agenda (.ICS)</span>
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="exportModal">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Limpar Auditoria (Coordenador) -->
+  <div id="clearAuditModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="clearAuditModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="clearAuditModalTitle">Limpar Lista de Auditoria</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="clearAuditModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body flex-col gap-3">
+        <p class="text-sm" style="margin:0;color:var(--text-secondary);">
+          Escolha como deseja limpar os registros da aba <strong>Auditoria</strong> na planilha. Esta ação não altera escalas, usuários ou ofertas.
+        </p>
+        <div class="form-group">
+          <label class="form-label" for="clearAuditMode">Opções de limpeza</label>
+          <select id="clearAuditMode" class="form-control">
+            <option value="ALL">Limpar toda a lista de auditoria</option>
+            <option value="OLDER_30">Excluir apenas registros com mais de 30 dias</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="clearAuditModal">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmClearAudit">
+          <i data-lucide="trash-2"></i>
+          <span>Excluir registros</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Criar / Editar Regra de Escala Fixa (Coordenador) -->
+  <div id="fixedRuleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fixedRuleModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="fixedRuleModalTitle">Nova Regra de Escala Fixa</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="fixedRuleModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="fixedRuleForm">
+        <input type="hidden" id="fxRuleId">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="fxSector">Setor</label>
+              <select id="fxSector" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="fxDoctor">Plantonista fixo</label>
+              <select id="fxDoctor" class="form-control" required></select>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="fxDayOfWeek">Dia da semana</label>
+              <select id="fxDayOfWeek" class="form-control" required>
+                <option value="1">Segunda-feira</option>
+                <option value="2">Terça-feira</option>
+                <option value="3">Quarta-feira</option>
+                <option value="4">Quinta-feira</option>
+                <option value="5">Sexta-feira</option>
+                <option value="6">Sábado</option>
+                <option value="0">Domingo</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="fxSlot">Período fixo</label>
+              <select id="fxSlot" class="form-control" required>
+                <option value="07:00">07:00 às 13:00 (Manhã · 6h)</option>
+                <option value="13:00">13:00 às 19:00 (Tarde · 6h)</option>
+                <option value="19:00">19:00 às 07:00 (Noturno · 12h)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Frequência no mês (estilo Google Agenda)</label>
+            <div class="segmented mb-2" style="width:fit-content;">
+              <button type="button" class="segmented-btn active" data-fx-occ-mode="ALL">Toda semana</button>
+              <button type="button" class="segmented-btn" data-fx-occ-mode="SPECIFIC">Ocorrências específicas</button>
+            </div>
+            <div id="fxOccSpecificWrap" class="hidden">
+              <div class="occ-chips">
+                <label class="occ-chip"><input type="checkbox" name="fxOcc" value="1"><span>1ª semana</span></label>
+                <label class="occ-chip"><input type="checkbox" name="fxOcc" value="2"><span>2ª semana</span></label>
+                <label class="occ-chip"><input type="checkbox" name="fxOcc" value="3"><span>3ª semana</span></label>
+                <label class="occ-chip"><input type="checkbox" name="fxOcc" value="4"><span>4ª semana</span></label>
+                <label class="occ-chip occ-fifth"><input type="checkbox" name="fxOcc" value="5"><span>5ª (quando houver)</span></label>
+              </div>
+              <div class="form-hint mt-1">Exemplos: marque <strong>3ª</strong> para toda terceira quarta-feira, ou <strong>5ª</strong> para definir quem cobre o 5º sábado/domingo.</div>
+            </div>
+          </div>
+
+          <div class="recurrence-preview" id="fxRecurrencePreview">
+            <i data-lucide="calendar-sync" style="width:16px;height:16px;color:var(--primary);flex-shrink:0;"></i>
+            <span id="fxRecurrencePreviewText">Toda segunda-feira · 07:00 às 13:00</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="fxStart">Vigência inicial <span class="faint">(opcional)</span></label>
+              <input id="fxStart" type="date" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="fxEnd">Vigência final <span class="faint">(opcional)</span></label>
+              <input id="fxEnd" type="date" class="form-control">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="fxObs">Observações <span class="faint">(opcional)</span></label>
+            <input id="fxObs" type="text" class="form-control" maxlength="250" placeholder="Ex.: rodízio de 5º sábado">
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="text-sm font-semibold">Regra ativa</div>
+              <div class="form-hint">Regras inativas ficam salvas no histórico sem aparecer na escala.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="fxActive" checked>
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-soft hidden" style="margin-right:auto;" id="btnDeleteFixedRuleInModal">Excluir regra</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="fixedRuleModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitFixedRule">Salvar na escala fixa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Novo Aviso -->
+  <div id="noticeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="noticeModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="noticeModalTitle">Publicar Aviso</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="noticeModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="noticeForm">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-group">
+            <label class="form-label" for="noticeTitle">Título</label>
+            <input id="noticeTitle" type="text" class="form-control" maxlength="140" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="noticeSector">Público-alvo</label>
+              <select id="noticeSector" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="noticePriority">Prioridade</label>
+              <select id="noticePriority" class="form-control">
+                <option value="NORMAL">Normal</option>
+                <option value="IMPORTANT">Importante</option>
+                <option value="URGENT">Urgente</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="noticeBody">Mensagem</label>
+            <textarea id="noticeBody" class="form-control" style="min-height:120px;" maxlength="1500" required></textarea>
+          </div>
+          <div class="switch-row">
+            <div>
+              <div class="text-sm font-semibold">Fixar no topo do mural</div>
+              <div class="form-hint">Permanece destacado para todos os destinatários.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="noticePinned">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="noticeModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitNotice">Publicar aviso</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Criar / Editar Setor -->
+  <div id="sectorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sectorModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="sectorModalTitle">Setor</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="sectorModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="sectorForm">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="secId">Código único</label>
+              <input id="secId" type="text" class="form-control mono" placeholder="EX.: RAD_USG" maxlength="24" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="secOrder">Ordem</label>
+              <input id="secOrder" type="number" min="1" max="99" value="1" class="form-control">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="secName">Nome completo</label>
+              <input id="secName" type="text" class="form-control" maxlength="80" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="secShortName">Nome curto</label>
+              <input id="secShortName" type="text" class="form-control" maxlength="30" required>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="secSpecialty">Especialidade</label>
+              <input id="secSpecialty" type="text" class="form-control" placeholder="Ex.: Radiologistas" maxlength="60">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="secColor">Cor de destaque</label>
+              <input id="secColor" type="color" class="form-control" value="#2563EB" style="padding:4px 6px;">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="secIcon">Ícone (Lucide)</label>
+            <input id="secIcon" type="text" class="form-control mono" value="stethoscope" placeholder="scan-line, activity, heart-pulse" maxlength="30">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="secShifts">Turnos padrão</label>
+            <input id="secShifts" type="text" class="form-control mono" value="07:00-13:00;13:00-19:00;19:00-07:00" maxlength="120">
+          </div>
+          <div class="switch-row">
+            <div>
+              <div class="text-sm font-semibold">Setor ativo</div>
+              <div class="form-hint">Setores inativos não aparecem em novos cadastros.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="secActive" checked>
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="sectorModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitSector">Salvar setor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Gerenciar Usuário (Coordenador) -->
+  <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="userModalTitle">Gerenciar Médico</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="userModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="userForm">
+        <input type="hidden" id="usrCrmKey">
+        <div class="modal-body flex-col gap-3">
+          <div>
+            <div class="font-bold" id="usrDisplayName">-</div>
+            <div class="crm-chip mt-1" id="usrDisplayCrm">-</div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="usrStatus">Status</label>
+              <select id="usrStatus" class="form-control">
+                <option value="PENDING">Pendente</option>
+                <option value="ACTIVE">Ativo</option>
+                <option value="BLOCKED">Bloqueado</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="usrRole">Perfil</label>
+              <select id="usrRole" class="form-control">
+                <option value="PHYSICIAN">Plantonista</option>
+                <option value="COORDINATOR">Coordenador</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="usrSector">Setor</label>
+            <select id="usrSector" class="form-control"></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="usrObs">Observações internas</label>
+            <textarea id="usrObs" class="form-control" maxlength="250"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="usrNewPass">Redefinir senha <span class="faint">(opcional)</span></label>
+            <input id="usrNewPass" type="password" class="form-control" minlength="6" placeholder="Deixe em branco para manter">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-soft" style="margin-right:auto;" id="btnDeleteUserInModal">
+            <i data-lucide="trash-2"></i>
+            <span>Excluir cadastro</span>
+          </button>
+          <button type="button" class="btn btn-secondary" data-close-modal="userModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitUser">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Alterar Própria Senha -->
+  <div id="passwordModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="passwordModalTitle">Alterar Minha Senha</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="passwordModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="passwordForm">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-group">
+            <label class="form-label" for="pwdCurrent">Senha atual</label>
+            <input id="pwdCurrent" type="password" class="form-control" autocomplete="current-password" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pwdNew">Nova senha</label>
+            <input id="pwdNew" type="password" class="form-control" minlength="6" autocomplete="new-password" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pwdConfirm">Confirmar nova senha</label>
+            <input id="pwdConfirm" type="password" class="form-control" minlength="6" autocomplete="new-password" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="passwordModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitPassword">Atualizar senha</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmação Genérica -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="confirmModalTitle">Confirmar ação</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="confirmModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" class="text-sm" style="margin:0;color:var(--text-secondary);"></p>
+        <div id="confirmModalNoteWrap" class="form-group mt-3 hidden">
+          <label class="form-label" for="confirmModalNote" id="confirmModalNoteLabel">Nota (opcional)</label>
+          <input id="confirmModalNote" type="text" class="form-control" maxlength="250" placeholder="Adicione uma observação...">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="confirmModalOkBtn">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Folha dedicada de impressão em 1 única página (visível apenas ao imprimir/salvar PDF) -->
+  <!-- Modal: Criar / Editar Item na Tabela de Valores (Coordenador) -->
+  <div id="rateItemModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rateItemModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="rateItemModalTitle">Novo Valor / Condição</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="rateItemModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="rateItemForm">
+        <input type="hidden" id="rateId">
+        <div class="modal-body flex-col gap-3">
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="rateSector">Setor</label>
+              <select id="rateSector" class="form-control" required></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="rateType">Tipo</label>
+              <select id="rateType" class="form-control" required>
+                <option value="PLANTAO_6H">Plantão 6h (12h = 2x automático)</option>
+                <option value="ACIONAMENTO">Acionamento (ida ao hospital)</option>
+                <option value="EXAME_EXTRA">Exame específico / TVP</option>
+                <option value="OUTRO">Outra condição / Adicional</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="rateName">Nome exibido</label>
+            <input id="rateName" type="text" class="form-control" maxlength="90" placeholder="Ex.: USG Doppler TVP (MMII), Ecocardiograma..." required>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="rateValue">Valor unitário (R$)</label>
+              <input id="rateValue" type="text" inputmode="decimal" class="form-control mono" placeholder="Ex.: 850,00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="rateUnit">Unidade</label>
+              <input id="rateUnit" type="text" class="form-control" maxlength="30" placeholder="Ex.: exame, acionamento, plantão 6h">
+            </div>
+          </div>
+
+          <div id="rate12hPreview" class="rate-12h-hint hidden">
+            <i data-lucide="moon" style="width:14px;height:14px;"></i>
+            <span id="rate12hPreviewText">Plantão 12h (noturno) = R$ 0,00</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="rateOrder">Ordem de exibição</label>
+              <input id="rateOrder" type="number" min="1" max="99" value="1" class="form-control">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="rateObs">Descrição / observação</label>
+              <input id="rateObs" type="text" class="form-control" maxlength="250" placeholder="Opcional">
+            </div>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="text-sm font-semibold">Item ativo</div>
+              <div class="form-hint">Itens inativos não aparecem em novos fechamentos nem no controle pessoal.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="rateActive" checked>
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger-soft hidden" style="margin-right:auto;" id="btnDeleteRateInModal">Excluir item</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="rateItemModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitRateItem">Salvar valor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Conferência e Fechamento Mensal do Médico (Coordenador) -->
+  <div id="closingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="closingModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="closingModalTitle">Fechamento Mensal</h3>
+        <button type="button" class="btn btn-ghost btn-icon btn-sm" data-close-modal="closingModal" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="closingForm">
+        <input type="hidden" id="clsMesRef">
+        <input type="hidden" id="clsSectorId">
+        <input type="hidden" id="clsCrmKey">
+        <input type="hidden" id="clsHasPlantao">
+
+        <div class="modal-body flex-col gap-3">
+          <div style="padding:11px 14px;border-radius:12px;background:var(--bg-subtle);border:1px solid var(--border);">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div class="font-bold" id="clsDoctorName">—</div>
+            </div>
+            <div class="text-xs muted mt-1" id="clsMetaLabel">—</div>
+          </div>
+
+          <!-- Bloco de Plantões (contagem automática unificada em unidades de 6h) -->
+          <div id="clsPlantaoSection" class="flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.05em;">Plantões do Mês (em unidades de 6h)</span>
+              <span class="text-xs muted" id="clsAutoCountHint"></span>
+            </div>
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label" for="clsTotal6h">Total de Plantões (6h)</label>
+                <input id="clsTotal6h" type="number" min="0" max="400" value="0" class="form-control mono">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="clsVal6h">Valor do Plantão 6h (R$)</label>
+                <input id="clsVal6h" type="text" inputmode="decimal" class="form-control mono" placeholder="0,00">
+              </div>
+            </div>
+            <div class="form-hint">Calculado automaticamente da escala: 07:00 = 1 · 13:00 = 1 · 19:00 = 2 (ex.: dia completo = 4 plantões de 6h).</div>
+          </div>
+
+          <!-- Bloco de Exames Extras / TVP / Acionamentos / Exames Específicos -->
+          <div id="clsItemsSection" class="flex-col gap-2">
+            <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.05em;">
+              Exames Extras / Acionamentos Conferidos
+            </div>
+            <div id="clsItemsList" class="closing-items-list"></div>
+          </div>
+
+          <!-- Ajuste pontual opcional -->
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label" for="clsAjusteValor">Ajuste manual (R$) <span class="faint">(+/-)</span></label>
+              <input id="clsAjusteValor" type="text" inputmode="decimal" class="form-control mono" placeholder="0,00">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="clsAjusteMotivo">Motivo do ajuste</label>
+              <input id="clsAjusteMotivo" type="text" class="form-control" maxlength="200" placeholder="Opcional">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="clsObsCoord">Observação no demonstrativo do médico <span class="faint">(opcional)</span></label>
+            <textarea id="clsObsCoord" class="form-control" style="min-height:66px;" maxlength="300" placeholder="Ex.: emitir NF até o dia 05 para o CNPJ..."></textarea>
+          </div>
+
+          <!-- Resumo dinâmico do total -->
+          <div class="closing-calc-summary">
+            <div class="closing-calc-line" id="clsCalcPlantoesRow">
+              <span class="muted">Subtotal Plantões (6h + 12h)</span>
+              <strong class="money-val" id="clsCalcPlantoes">R$ 0,00</strong>
+            </div>
+            <div class="closing-calc-line">
+              <span class="muted">Subtotal Exames / Acionamentos</span>
+              <strong class="money-val" id="clsCalcItens">R$ 0,00</strong>
+            </div>
+            <div class="closing-calc-line">
+              <span class="muted">Ajuste manual</span>
+              <strong class="money-val" id="clsCalcAjuste">R$ 0,00</strong>
+            </div>
+            <div class="closing-calc-grand">
+              <span>Total a Pagar (NF)</span>
+              <span class="money-val" id="clsCalcGrandTotal">R$ 0,00</span>
+            </div>
+          </div>
+
+          <!-- Chave de liberação da Nota Fiscal -->
+          <div class="switch-row">
+            <div>
+              <div class="text-sm font-semibold">Liberar para solicitação de Nota Fiscal</div>
+              <div class="form-hint">Enquanto desligado, o médico verá o aviso de que <strong>ainda não deve pedir a NF</strong>.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="clsLiberarNf">
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="closingModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitClosing">Salvar fechamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div id="printSheetArea" class="print-sheet-area" aria-hidden="true"></div>
+
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+  <script src="./finance.js"></script>
+</body>
+</html>
