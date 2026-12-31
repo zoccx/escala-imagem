@@ -375,7 +375,7 @@
           <div id="sidebarSectorsList"></div>
         </div>
 
-        <div class="nav-group">
+        <div class="nav-group" id="sidebarCommGroup">
           <div class="nav-group-label">Comunicação &amp; Equipe</div>
           <button type="button" class="nav-item" data-view="notices">
             <i data-lucide="megaphone"></i>
@@ -525,8 +525,8 @@
 
           <div class="kpi-grid" id="kpiGrid"></div>
 
-          <div class="charts-grid">
-            <div class="chart-card">
+          <div class="charts-grid" id="overviewChartsGrid">
+            <div class="chart-card" id="chartDistCard">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <h2 class="card-title" id="chartDistTitle">Distribuição de Plantões</h2>
@@ -538,7 +538,7 @@
               </div>
             </div>
 
-            <div class="chart-card">
+            <div class="chart-card" id="chartEquityCard">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <h2 class="card-title" id="chartEquityTitle">Equidade da Escala</h2>
@@ -1091,6 +1091,38 @@
                   </label>
                 </div>
 
+                <hr style="border:0;border-top:1px solid var(--border);margin:4px 0;">
+                <div class="text-xs font-bold muted" style="text-transform:uppercase;letter-spacing:0.06em;">Visibilidade para Plantonistas</div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Exibir "Plantões por Período"</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgPhysShowChartDist">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Exibir "Equidade da Escala"</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgPhysShowChartEquity">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div class="text-sm font-semibold">Exibir "Comunicação &amp; Equipe" (Avisos e Equipe)</div>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="cfgPhysShowCommTeam">
+                    <span class="switch-slider"></span>
+                  </label>
+                </div>
                 <button type="submit" class="btn btn-primary btn-block mt-1" id="btnSaveSettings">
                   <i data-lucide="save"></i>
                   <span>Salvar configurações</span>
@@ -1359,7 +1391,7 @@
         <span>Ofertas</span>
         <span class="bottom-nav-dot hidden" id="mobileBadgeOffers">0</span>
       </button>
-      <button type="button" class="bottom-nav-item" data-view="notices">
+      <button type="button" class="bottom-nav-item" id="mobileNavNoticesBtn" data-view="notices">
         <i data-lucide="megaphone"></i>
         <span>Avisos</span>
         <span class="bottom-nav-dot hidden" id="mobileBadgeNotices" style="background:var(--danger);">0</span>
