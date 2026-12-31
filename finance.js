@@ -529,7 +529,7 @@
       'Serviço: ' + (b.state.config.hospital_nome || 'Diagnóstico por Imagem'),
       'Referência: ' + monthLbl,
       'Coordenador Médico: ' + b.state.user.nome_completo + ' (' + b.fmtCrm(b.state.user.crm_key) + ')',
-      'Descrição: Honorários de Coordenação Médica — ' + monthLbl,
+      'Descrição: Coordenação Médica — ' + monthLbl,
       '',
       'VALOR TOTAL DA NOTA FISCAL: ' + fmtBRL(fee)
     ];
@@ -568,7 +568,7 @@
       '</div>' +
       '<table class="ps-stmt-table">' +
         '<thead><tr><th>Descrição</th><th class="ps-stmt-num">Competência</th><th class="ps-stmt-num">Valor</th></tr></thead>' +
-        '<tbody><tr><td>Honorários de Coordenação Médica</td><td class="ps-stmt-num">' + b.esc(monthLbl) + '</td><td class="ps-stmt-num">' + b.esc(fmtBRL(fee)) + '</td></tr></tbody>' +
+        '<tbody><tr><td>Coordenação Médica</td><td class="ps-stmt-num">' + b.esc(monthLbl) + '</td><td class="ps-stmt-num">' + b.esc(fmtBRL(fee)) + '</td></tr></tbody>' +
       '</table>' +
       '<div class="ps-stmt-total">' +
         '<span>VALOR TOTAL DA NOTA FISCAL (COORDENAÇÃO)</span>' +
@@ -938,7 +938,7 @@
               '<span class="sector-dot" style="background:#7C3AED;"></span>' +
               '<div>' +
                 '<div class="font-bold">Coordenação Médica</div>' +
-                '<div class="text-xs muted">Honorários de coordenação (NF separada)</div>' +
+                '<div class="text-xs muted">Coordenação Médica (NF separada)</div>' +
               '</div>' +
             '</div>' +
             '<span class="badge badge-violet"><span class="money-val">' + b.esc(fmtBRL(coordFee)) + '</span></span>' +
@@ -1031,7 +1031,7 @@
     if (coordFee > 0) {
       lines.push([
         data.monthKey, 'Coordenação Médica', b.state.user.nome_completo, b.fmtCrm(b.state.user.crm_key),
-        'Honorários de Coordenação Médica (NF separada)', 'NF SEPARADA',
+        'Coordenação Médica (NF separada)', 'NF SEPARADA',
         round2(coordFee).toFixed(2).replace('.', ',')
       ].map(csvCell).join(';'));
     }
