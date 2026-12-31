@@ -897,7 +897,28 @@
 
     updateNavBadges();
     renderGlobalOffersBanner();
+    applyPhysicianVisibility();
     refreshIcons();
+  }
+
+  function applyPhysicianVisibility() {
+    const coord = isEffectiveCoord();
+    const cfg = state.config || {};
+
+    const showDist   = coord || isTrue(cfg.phys_show_chart_dist);
+    const showEquity = coord || isTrue(cfg.phys_show_chart_equity);
+    const showComm   = coord || isTrue(cfg.phys_show_comm_team);
+
+    if ($('chartDistCard'))      $('chartDistCard').classList.toggle('hidden', !showDist);
+    if ($('chartEquityCard'))    $('chartEquityCard').classList.toggle('hidden', !showEquity);
+    if ($('overviewChartsGrid')) $('overviewChartsGrid').classList.toggle('hidden', !showDist && !showEquity);
+
+    if ($('sidebarCommGroup'))    $('sidebarCommGroup').classList.toggle('hidden', !showComm);
+    if ($('mobileNavNoticesBtn')) $('mobileNavNoticesBtn').classList.toggle('hidden', !showComm);
+
+    document.querySelectorAll('[data-goto-view="notices"]').forEach(el => {
+      el.classList.toggle('hidden', !showComm);
+    });
   }
 
   function updateNavBadges() {
@@ -973,7 +994,9 @@
 
   function switchView(view) {
     const adminOnly = ['fixed-schedule', 'finance-admin', 'logs', 'users', 'sectors', 'settings', 'audit'];
-    const target = (adminOnly.indexOf(view) !== -1 && !isEffectiveCoord()) ? 'schedule' : view;
+    let target = (adminOnly.indexOf(view) !== -1 && !isEffectiveCoord()) ? 'schedule' : view;
+    const showComm = isEffectiveCoord() || isTrue((state.config || {}).phys_show_comm_team);
+    if (!showComm && (target === 'notices' || target === 'team')) target = 'schedule';
     state.activeView = target;
 
     document.querySelectorAll('.view-section').forEach(sec => {
@@ -1903,7 +1926,10 @@
     $('cfgNotifNewUser').checked = Boolean(cfg.notif_novo_cadastro);
     $('cfgNotifOfferSector').checked = Boolean(cfg.notif_oferta_setor);
     $('cfgNotifOfferAccept').checked = Boolean(cfg.notif_aceite_oferta);
-    if ($('cfgNotifNfReleased')) $('cfgNotifNfReleased').checked = Boolean(cfg.notif_nf_liberada);
+    if ($('cfgNotifNfReleased'))     $('cfgNotifNfReleased').checked     = Boolean(cfg.notif_nf_liberada);
+    if ($('cfgPhysShowChartDist'))   $('cfgPhysShowChartDist').checked   = isTrue(cfg.phys_show_chart_dist);
+    if ($('cfgPhysShowChartEquity')) $('cfgPhysShowChartEquity').checked = isTrue(cfg.phys_show_chart_equity);
+    if ($('cfgPhysShowCommTeam'))    $('cfgPhysShowCommTeam').checked    = isTrue(cfg.phys_show_comm_team);
 
     $('previewSectorSelect').innerHTML = activeVisibleSectors().map(s =>
       '<option value="' + esc(s.id) + '">' + esc(s.nome) + '</option>'
@@ -2706,7 +2732,11 @@
         notif_novo_cadastro: $('cfgNotifNewUser').checked ? 'TRUE' : 'FALSE',
         notif_oferta_setor: $('cfgNotifOfferSector').checked ? 'TRUE' : 'FALSE',
         notif_aceite_oferta: $('cfgNotifOfferAccept').checked ? 'TRUE' : 'FALSE',
-        notif_nf_liberada: ($('cfgNotifNfReleased') && $('cfgNotifNfReleased').checked) ? 'TRUE' : 'FALSE'
+        notif_nf_liberada: ($('cfgNotifNfReleased') && $('cfgNotifNfReleased').checked) ? 'TRUE' : 'FALSE',
+        phys_show_chart_dist: ($('cfgPhysShowChartDist') && $('cfgPhysShowChartDist').checked) ? 'TRUE' : 'FALSE',
+        phys_show_chart_equity: ($('cfgPhysShowChartEquity') && $('cfgPhysShowChartEquity').checked) ? 'TRUE' : 'FALSE',
+        phys_show_comm_team: ($('cfgPhysShowCommTeam') && $('cfgPhysShowCommTeam').checked) ? 'TRUE' : 'FALSE'
+      });
       });
       showToast('Configurações e notificações atualizadas!', 'success');
       await loadBootstrap(state.monthKey);
