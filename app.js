@@ -1,11 +1,12 @@
 /* ==========================================================================
-   PlantãoImagem — Controlador Client-Side v2.2 (Completo)
+   PlantãoImagem — Controlador Client-Side v2.3 (Completo)
    - Delegação global de [data-close-modal] (Fechar/Cancelar em todos os modais)
    - Sidebar recolhível no Desktop (X e ☰) + Drawer no Mobile
    - Modal "Ofertar Meu Plantão" encadeado: Mês -> Dia -> Período
    - Modal Exportar / Imprimir por Mês + Folha A4 Paisagem em 1 Página
    - Limpeza de Auditoria (toda a lista ou > 30 dias)
    - Exclusão definitiva de cadastro de médico em "Gerenciar Médico"
+   - Controle de visibilidade para plantonistas via Configurações & QR
    ========================================================================== */
 (function () {
   'use strict';
@@ -2737,7 +2738,6 @@
         phys_show_chart_equity: ($('cfgPhysShowChartEquity') && $('cfgPhysShowChartEquity').checked) ? 'TRUE' : 'FALSE',
         phys_show_comm_team: ($('cfgPhysShowCommTeam') && $('cfgPhysShowCommTeam').checked) ? 'TRUE' : 'FALSE'
       });
-      });
       showToast('Configurações e notificações atualizadas!', 'success');
       await loadBootstrap(state.monthKey);
     } catch (err) {
@@ -3003,8 +3003,10 @@
     const items = [];
     const coord = isEffectiveCoord();
     const adminViews = ['fixed-schedule', 'finance-admin', 'logs', 'users', 'sectors', 'settings', 'audit'];
+    const showComm = coord || isTrue((state.config || {}).phys_show_comm_team);
     Object.keys(VIEW_META).forEach(key => {
       if (!coord && adminViews.indexOf(key) !== -1) return;
+      if (!showComm && (key === 'notices' || key === 'team')) return;
       items.push({ group: 'Navegação', label: VIEW_META[key].title, meta: VIEW_META[key].subtitle, icon: 'arrow-right', run: () => switchView(key) });
     });
 
@@ -3428,7 +3430,8 @@
     try { await loadBootstrap(next); }
     catch (err) { handleServerError(err); }
   }
-/* Ponte para o módulo FinanceScripts.html */
+
+  /* Ponte para o módulo finance.js */
   window.PlantaoBridge = {
     $, state, callServer, handleServerError, showToast, setSyncing, setBtnBusy,
     openModal, closeModal, openConfirm, refreshIcons, esc, isTrue, safeHex,
@@ -3436,6 +3439,7 @@
     fmtMonthLabel, fmtDateBR, fmtDateTimeBR, fmtCrm, todayIso, nowPartsSP,
     downloadBlob, emptyHtml, readStore, writeStore, renderSectorTabs, setBadge
   };
+
   /* Arranque */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initApp);
