@@ -189,6 +189,14 @@
     b.$('myFinMonthTag').textContent = monthLbl;
     b.$('myFinGrandTotal').textContent = fmtBRL(displayGrandTotal);
     b.$('myFinSectorTag').textContent = (sec ? sec.nome : sum.setor_id) + ' · ' + b.fmtCrm(b.state.user.crm_key);
+     const projEl = b.$('myFinSectorTag');
+    if (sum.has_plantao && (sum.projected_6h || 0) > total6h) {
+      projEl.innerHTML += ' · <span style="color:var(--primary);font-weight:700;">Projeção do mês: ' +
+        b.esc(sum.projected_6h) + '× 6h (<span class="money-val">' + b.esc(fmtBRL(sum.projected_total || 0)) + '</span>)</span>';
+    }
+    if (sum.has_holiday_double) {
+      projEl.innerHTML += ' <span class="badge badge-amber" title="Inclui período com valor dobrado (24/12, 25/12, 31/12 ou 01/01)">★ 2x</span>';
+    }
 
     // Banner de Status da Nota Fiscal
     const banner = b.$('myNfStatusBanner');
@@ -660,7 +668,13 @@
       return '<tr>' +
         '<td><div class="font-semibold">' + b.esc(r.nome_completo) + '</div><div class="crm-chip mt-1">' + b.esc(b.fmtCrm(r.crm_key)) + '</div></td>' +
         '<td><span class="badge" style="background:' + b.esc(secColor) + '1F;color:' + b.esc(secColor) + ';">' + b.esc(sec ? sec.nome_curto : r.setor_id) + '</span></td>' +
-        '<td class="mono font-bold">' + (r.has_plantao ? t6h : '<span class="text-xs muted">—</span>') + '</td>' +
+        '<td class="mono font-bold">' +
+          (r.has_plantao
+            ? t6h +
+              (r.has_holiday_double ? ' <span class="badge badge-amber" style="font-size:0.68rem;padding:1px 5px;" title="Inclui período dobrado (2x)">★ 2x</span>' : '') +
+              ((r.projected_6h || 0) > t6h ? '<div class="text-xs muted font-semibold">Proj.: ' + r.projected_6h + ' (' + b.esc(fmtBRL(r.projected_total || 0)) + ')</div>' : '')
+            : '<span class="text-xs muted">—</span>') +
+        '</td>' +
         '<td class="text-xs" style="max-width:210px;">' + itensCell + '</td>' +
         '<td class="money-val">' + (r.has_plantao ? b.esc(fmtBRL(c.total_plantoes)) : '<span class="muted">—</span>') + '</td>' +
         '<td class="money-val">' + b.esc(fmtBRL(c.total_itens)) + '</td>' +
@@ -724,12 +738,20 @@
     if (row.has_plantao) {
       detailRows.push(
         '<div class="ind-report-row">' +
-          '<div class="ind-report-label">Total de Plantões (6h)</div>' +
+          '<div class="ind-report-label">Total de Plantões (6h)' + (row.has_holiday_double ? ' <span class="badge badge-amber" style="font-size:0.68rem;padding:1px 5px;">★ 2x</span>' : '') + '</div>' +
           '<div class="ind-report-val mono">' + t6h + ' <span class="text-xs muted font-semibold money-val">(' + b.esc(fmtBRL(c.total_plantoes)) + ')</span></div>' +
         '</div>'
       );
+      if ((row.projected_6h || 0) > t6h) {
+        detailRows.push(
+          '<div class="ind-report-row">' +
+            '<div class="ind-report-label muted">Projeção do mês (escalados)</div>' +
+            '<div class="ind-report-val mono muted">' + row.projected_6h + ' <span class="text-xs font-semibold money-val">(' + b.esc(fmtBRL(row.projected_total || 0)) + ')</span></div>' +
+          '</div>'
+        );
+      }
     }
-
+     
     const itens = Array.isArray(c.itens) ? c.itens : [];
     if (itens.length) {
       itens.forEach(it => {
